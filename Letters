@@ -1,0 +1,221 @@
+// نسخة مطوّرة بالكامل — تشمل:
+// 1) أصوات الحروف (ملفات MP3 افتراضية)
+// 2) صور حقيقية بدل الإيموجي
+// 3) ألعاب جديدة (تتبع – سحب وإفلات – مطابقة – ذاكرة)
+// 4) واجهة رئيسية أجمل
+
+import React, { useState, useRef, useEffect } from 'react';
+
+// -----------------------------
+// بيانات الحروف والصور
+// -----------------------------
+const ENGLISH = Array.from({ length: 26 }).map((_, i) => String.fromCharCode(65 + i));
+const ARABIC = ['ا','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','ه','و','ي'];
+
+// صور حقيقية لاحتياجات العرض — المستخدم يضعها لاحقاً داخل public/images
+const letterImagesEN = {
+  A: '/images/apple.jpg',
+  B: '/images/bee.jpg',
+  C: '/images/cat.jpg',
+};
+
+const letterImagesAR = {
+  'ا': '/images/اسد.jpg',
+  'ب': '/images/بطة.jpg',
+  'ت': '/images/تفاح.jpg'
+};
+
+// ملفات صوت الحروف — ضع ملفات MP3 داخل public/sounds
+function playSound(letter, lang){
+  const audio = new Audio(`/sounds/${lang}_${letter}.mp3`);
+  audio.play().catch(()=>alert('أضف ملفات الصوت داخل مجلد sounds/'));}
+
+// -----------------------------
+// لعبة تتبع الحرف
+// -----------------------------
+function TraceGame({letter,onClose}){
+  const canvasRef = useRef(null);
+
+  useEffect(()=>{
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#333';
+
+    let drawing = false;
+
+    function start(e){drawing=true; draw(e);}    
+    function end(){drawing=false; ctx.beginPath();}
+    function draw(e){
+      if(!drawing) return;
+      const rect = canvas.getBoundingClientRect();
+      ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+      ctx.stroke();
+    }
+
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('mouseup', end);
+    canvas.addEventListener('mousemove', draw);
+
+    return ()=>{
+      canvas.removeEventListener('mousedown', start);
+      canvas.removeEventListener('mouseup', end);
+      canvas.removeEventListener('mousemove', draw);
+    };
+  },[]);
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4">
+      <div className="bg-white p-6 rounded-xl max-w-lg w-full">
+        <h2 className="text-xl font-bold mb-2">🎨 تتبع الحرف: {letter}</h2>
+        <canvas ref={canvasRef} width={400} height={300} className="border rounded" />
+        <button className="mt-4 w-full p-2 bg-indigo-600 text-white rounded" onClick={onClose}>تم</button>
+      </div>
+    </div>
+  );
+}
+
+// -----------------------------
+// لعبة مطابقة السحب والإفلات
+// -----------------------------
+function DragMatchGame({letter,img,onClose}){
+  const [done,setDone] = useState(false);
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4">
+      <div className="bg-white p-6 rounded-xl max-w-md w-full text-center">
+        <h2 className="text-xl font-bold">🧩 اسحب الحرف وأسقطه</h2>
+
+        {!done && (
+          <>
+          <div className="mt-4 text-5xl font-bold">{letter}</div>
+          <img src={img} className="w-32 mx-auto mt-4 border rounded" />
+          <div
+            onDrop={(e)=>{e.preventDefault(); setDone(true);}}
+            onDragOver={(e)=>e.preventDefault()}
+            className="mt-4 h-24 border-2 border-dashed rounded flex items-center justify-center"
+          >ضع الحرف هنا</div>
+
+          <div draggable className="mt-4 p-3 bg-indigo-600 text-white inline-block rounded">
+            اسحب الحرف
+          </div>
+          </>
+        )}
+
+        {done && <div className="text-xl text-green-600 mt-4">✓ أحسنت!</div>}
+
+        <button className="mt-4 w-full p-2 bg-gray-600 text-white rounded" onClick={onClose}>إغلاق</button>
+      </div>
+    </div>
+  );
+}
+
+// -----------------------------
+// لعبة الذاكرة (بطاقات)
+// -----------------------------
+function MemoryGame({letter,img,onClose}){
+  const cards = [letter, img, letter, img];
+  const shuffled = cards.sort(()=>Math.random()-0.5);
+  const [opened,setOpened] = useState([]);
+  const [matched,setMatched] = useState([]);
+
+  function openCard(i){
+    if(opened.length === 2 || opened.includes(i)) return;
+    const newOpen = [...opened,i];
+    setOpened(newOpen);
+    if(newOpen.length === 2){
+      const [a,b] = newOpen;
+      if(shuffled[a] === shuffled[b]) setMatched([...matched,a,b]);
+      setTimeout(()=>setOpened([]),800);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4">
+      <div className="bg-white p-6 rounded-xl max-w-md w-full text-center">
+        <h2 className="text-xl font-bold mb-2">🧠 لعبة الذاكرة</h2>
+
+        <div className="grid grid-cols-2 gap-4 mt-4">
+          {shuffled.map((c,i)=>(
+            <div key={i} onClick={()=>openCard(i)} className="h-24 flex items-center justify-center border rounded text-3xl">
+              {opened.includes(i) || matched.includes(i)
+                ? (c === letter ? letter : <img src={img} className="w-16" />)
+                : '❓'}
+            </div>
+          ))}
+        </div>
+
+        {matched.length === 4 && <div className="text-green-600 mt-4 text-lg">✓ فوز رائع!</div>}
+
+        <button className="mt-6 w-full p-2 bg-gray-700 text-white rounded" onClick={onClose}>إغلاق</button>
+      </div>
+    </div>
+  );
+}
+
+// -----------------------------
+// الواجهة الرئيسية + كل الألعاب
+// -----------------------------
+export default function KidsMegaSite(){
+  const [lang,setLang] = useState('ar');
+  const [openedLetter,setOpenedLetter] = useState(null);
+  const [traceLetter,setTraceLetter] = useState(null);
+  const [dragLetter,setDragLetter] = useState(null);
+  const [memoryLetter,setMemoryLetter] = useState(null);
+
+  const letters = lang==='ar'? ARABIC : ENGLISH;
+  const imgSet = lang==='ar' ? letterImagesAR : letterImagesEN;
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-yellow-100 via-pink-100 to-blue-100 p-6">
+
+      {/* شاشة ترحيب */}
+      <h1 className="text-4xl font-extrabold text-center mb-6">🎉 تعلّم الحروف بطريقة ممتعة</h1>
+
+      <div className="text-center mb-4">
+        <label className="mr-2 font-bold">اللغة:</label>
+        <select value={lang} onChange={(e)=>setLang(e.target.value)} className="p-2 rounded shadow">
+          <option value="ar">العربية</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+
+      {/* شبكة الحروف */}
+      <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-8 gap-4 max-w-4xl mx-auto">
+        {letters.map(L=>(
+          <div key={L} className="bg-white p-4 rounded-xl shadow hover:scale-105 transition">
+            <div className="text-4xl font-bold text-center">{L}</div>
+            <img src={imgSet[L] || '/images/placeholder.jpg'} className="w-20 h-20 mx-auto mt-2 rounded" />
+
+            <div className="flex justify-center gap-2 mt-3">
+              <button className="p-2 bg-green-500 text-white rounded" onClick={()=>playSound(L,lang)}>🔊</button>
+              <button className="p-2 bg-indigo-600 text-white rounded" onClick={()=>setOpenedLetter(L)}>🎮</button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* نافذة ألعاب الحرف */}
+      {openedLetter && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+          <div className="bg-white p-6 rounded-xl max-w-md w-full text-center">
+            <h2 className="text-xl font-bold mb-2">اختر لعبة للحرف: {openedLetter}</h2>
+
+            <div className="flex flex-col gap-2">
+              <button className="p-3 bg-indigo-600 text-white rounded" onClick={()=>setTraceLetter(openedLetter)}>🎨 تتبع الحرف</button>
+              <button className="p-3 bg-yellow-600 text-white rounded" onClick={()=>setDragLetter(openedLetter)}>🧲 سحب وإفلات</button>
+              <button className="p-3 bg-pink-600 text-white rounded" onClick={()=>setMemoryLetter(openedLetter)}>🧠 لعبة الذاكرة</button>
+            </div>
+
+            <button className="mt-4 p-2 bg-gray-600 text-white rounded w-full" onClick={()=>setOpenedLetter(null)}>إغلاق</button>
+          </div>
+        </div>
+      )}
+
+      {traceLetter && <TraceGame letter={traceLetter} onClose={()=>setTraceLetter(null)} />}
+      {dragLetter && <DragMatchGame letter={dragLetter} img={imgSet[dragLetter]} onClose={()=>setDragLetter(null)} />}
+      {memoryLetter && <MemoryGame letter={memoryLetter} img={imgSet[memoryLetter]} onClose={()=>setMemoryLetter(null)} />}
+
+    </div>
+  );
+}
